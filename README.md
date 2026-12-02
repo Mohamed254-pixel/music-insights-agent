@@ -1,192 +1,164 @@
 # Music Insights Agent
 
-An end-to-end data engineering and analytics project that turns a private Apple Music export into a validated PostgreSQL dataset, reusable SQL analytics, a Power BI report, and a read-only terminal AI agent. It demonstrates Python, Pandas, Parquet, PostgreSQL, SQL, Docker, ETL validation, Power BI, and constrained LLM tool use.
+A personal-data analytics project that turns an Apple Music activity export into validated Parquet and PostgreSQL analytics, a Power BI report, a constrained AI question-answering agent, and a synthetic-data web demo. It shows Python, Pandas, SQL, PostgreSQL, Docker, data quality, ETL, BI, and safe tool-based AI development.
 
 [![Pipeline tests](https://github.com/Mohamed254-pixel/music-insights-agent/actions/workflows/tests.yml/badge.svg?branch=main)](https://github.com/Mohamed254-pixel/music-insights-agent/actions/workflows/tests.yml)
 
 ## Project highlights
 
-- Processed **278,231 source records** and loaded **172,899 unique `PLAY_END` events** into PostgreSQL; **160,417** qualify for listening analytics.
-- Uses chunked Pandas cleaning, Parquet, a PostgreSQL staging table, validation, and duplicate-safe UPSERTs.
-- Provides **four analytics views** for valid events, monthly listening, track summaries, and device summaries.
-- Includes a saved **three-page Power BI report** and a terminal AI agent with four approved analytics tools.
-- Recorded full-export verification passed **47 regression tests**; the 24-case live LLM routing suite passed twice (**48/48 checks**) on October 26, 2026.
+- Reprocessed a 278,231-row Apple Music export on December 2, 2026; the run loaded 172,899 distinct `PLAY_END` events and reconciled 160,417 analytics-eligible events against PostgreSQL.
+- Writes cleaned events incrementally to Parquet in chunks, validates the file, stages rows in PostgreSQL, then applies an event-ID UPSERT with inserted, updated, and unchanged accounting.
+- Provides four PostgreSQL analytics views, data-quality summaries, ETL run audit metadata, and a sanitized pipeline status view.
+- Preserves a three-page Power BI report and a fixed-tool terminal AI agent using a dedicated read-only PostgreSQL login.
+- Adds a six-page Streamlit dashboard backed by fixed parameterized queries, plus a separate deterministic synthetic demo database with no private-data fallback.
+- The demo app and demo role were exercised in an isolated Docker Compose PostgreSQL 17 + Streamlit setup. A synthetic-only free-tier hosting plan is documented; no public deployment or Power BI Desktop refresh is claimed.
 
-Numbers and test outcomes above are recorded verification results, not a claim that a private local database is connected to this public repository. See the dated [pipeline verification](docs/verification.md), [Power BI verification](powerbi/verification.md), and [agent evaluation record](docs/milestone-5-agent.md).
+## Results and visual evidence
 
-## Evidence and results
+The screenshot uses the fixed-seed synthetic demo dataset, never the private listening export.
 
-The Power BI report is a real saved project under [`powerbi/`](powerbi/README.md). Its browser screenshots and listening-level details are private and are not checked into this repository. The tables below provide reviewable, aggregated evidence from the recorded runs without exposing song titles or raw listening history.
+![Synthetic demo overview](docs/portfolio/screenshots/synthetic-demo-overview.png)
 
-### PostgreSQL pipeline and quality
+The offline demo assistant displays its synthetic-data and no-LLM status explicitly.
 
-| Recorded check | Verified result |
+![Synthetic demo assistant](docs/portfolio/screenshots/synthetic-demo-assistant.png)
+
+### Reproduced private-export pipeline verification
+
+This local run used the private source file only as input, wrote Parquet under `/tmp`, and loaded a disposable PostgreSQL 17 container. No row-level data, source hash, or private listening details are committed. See [the full run record](docs/final-etl-verification.md).
+
+| Check | December 2, 2026 result |
 | --- | ---: |
-| Raw Apple Music activity records read | 278,231 |
-| Unique `PLAY_END` rows loaded | 172,899 |
-| Missing / duplicate event IDs after cleaning and load | 0 / 0 |
-| Eligible listening events | 160,417 |
-| Valid listening durations | 164,311 (95.03%) |
-| Missing or invalid durations retained for audit | 5,972 |
-| Durations longer than source media | 2,616 |
-| Second identical load: inserted / updated / unchanged | 0 / 0 / 172,899 |
-| SQL totals compared with Pandas | Exact match for event count and capped duration |
+| Source records read | 278,231 |
+| Non-`PLAY_END` records filtered | 105,332 |
+| `PLAY_END` records | 172,899 |
+| Missing / duplicate event IDs removed | 0 / 0 |
+| Rows loaded | 172,899 |
+| Analytics-eligible events | 160,417 |
+| Eligible records without timestamps | 56,679 (64.67% date coverage) |
+| Missing or invalid durations retained | 5,972 |
+| Durations over media length | 2,378 |
+| Repeated identical load | 0 inserted, 0 updated, 172,899 unchanged |
+| Pandas-to-SQL reconciliation | Exact for event count and capped duration; monthly, track, and device counts reconciled |
+| One observed pipeline runtime / peak process RSS | 13.04 seconds / 396 MiB |
+| Generated Parquet / resulting database size | 15.31 MB / 81.43 MB |
 
-### SQL analytics
+The older [October verification report](docs/verification.md) records different duration counts. Current processing was independently rerun here; do not combine historical and current values.
 
-A recorded read-only query over the analytics view returned the following all-time aggregates. Dates cover July 2023 through August 2026 in the imported snapshot.
+### Verified SQL analytics result
 
-| SQL result | Value |
+The query below ran against the disposable PostgreSQL database populated from the same private export. Only all-time aggregates are recorded; no song, album, or device labels are published.
+
+| Aggregate from `analytics.valid_listening_events` | Result |
 | --- | ---: |
 | Eligible listening events | 160,417 |
-| Capped listening duration | 3,472.07 hours |
-| Count-weighted skip rate | 19.35% |
-| Eligible events with no timestamp | 56,679 (35.33%) |
-| Timestamp coverage | 64.67% |
+| Unique song/album pairs | 16,723 |
+| Capped listening hours | 3,472.07 |
+| Skipped events / count-weighted skip rate | 31,043 / 19.35% |
+| Dated / undated eligible events | 103,738 / 56,679 |
 
-The SQL views support monthly listening, track/album summaries, device usage, skip counts, and duration metrics. A sample reproducible query:
-
-```sql
-SELECT
-    COUNT(*) AS listening_events,
-    ROUND(SUM(analytics_listening_duration_ms) / 3600000.0, 2) AS listening_hours,
-    COUNT(*) FILTER (WHERE is_skipped) AS skipped_events,
-    ROUND(
-        COUNT(*) FILTER (WHERE is_skipped) * 100.0 / NULLIF(COUNT(*), 0),
-        2
-    ) AS skip_rate_percent
-FROM analytics.valid_listening_events;
-```
-
-This query output is the dated aggregate recorded above; rerun it against your own local database to reproduce it. The private report’s verified pages are Listening Overview (13 visuals), Track Explorer (6), and Devices & Data Coverage (10). The semantic model has 16 measures. Its uploaded snapshot is manual and does not refresh automatically after database loads.
-
-### Automated tests and agent evaluations
-
-- GitHub Actions is configured for pushes and pull requests. Its [latest run on `main`](https://github.com/Mohamed254-pixel/music-insights-agent/actions/runs/40440963119) completed successfully at commit `49ee299`.
-- Full-export verification on October 26, 2026: **47 tests passed**, including PostgreSQL permission checks and private-export ETL/Pandas reconciliation.
-- This documentation-branch check on November 18, 2026: **47 tests discovered, 46 passed, 1 skipped** because the private Apple Music export is not in the clone. PostgreSQL integration tests ran against a disposable PostgreSQL 17 container.
-- The live LLM evaluation used synthetic records: **24 cases run twice, 48/48 checks passed** on October 26, 2026.
-- A separate real-data verification passed **8/8 questions** against read-only SQL on October 24, 2026. Its result details stay local.
-- Power BI metadata validation passed for 3 pages, 32 local project visuals, and 41 schema-checked files. The saved web report has 29 visuals; these are two distinct artifacts.
-
-The LLM results measure a finite set of routing and evidence cases, not universal answer accuracy. The GitHub workflow runs the automated test suite and Power BI schema validation; it does not access private listening data or call the live LLM. The latest existing `main` workflow completed successfully at commit `49ee299`; this documentation branch will trigger a new workflow when pushed.
+These results reconcile with the cleaner's eligibility, capped-duration, date-coverage, and skip classifications. The [SQL analytics definitions](sql/analytics_views.sql) and [Power BI verification queries](sql/powerbi_checks.sql) are reviewable in the repository.
 
 ## Architecture
 
 ```mermaid
 flowchart LR
-    A[Private Apple Music export] --> B[Python + Pandas chunked cleaning]
-    B --> C[Cleaned Parquet]
-    C --> D[Pre-load validation]
-    D --> E[PostgreSQL staging table]
-    E --> F[Validated UPSERT by event_id]
-    F --> G[ETL audit + data-quality checks]
-    F --> H[Four SQL analytics views]
-    H --> I[Power BI report<br/>implemented; manual snapshot]
-    H --> J[Fixed parameterized query tools]
-    K[Question] --> L[LLM selects approved tool + typed filters]
-    L --> J
-    J --> M[Dedicated read-only reporting view]
-    M --> N[Local deterministic answer with evidence + date coverage]
+    A[Private Apple Music CSV] --> B[Python + chunked Pandas cleaning]
+    B --> C[Temporary Parquet]
+    C --> D[Schema and quality validation]
+    D --> E[PostgreSQL staging]
+    E --> F[Transactional event-ID UPSERT]
+    F --> G[ETL run metadata + reconciliation]
+    F --> H[Four analytics views]
+    H --> I[Power BI report<br/>saved; refresh is manual]
+    H --> J[Terminal AI tools<br/>fixed parameterized SQL]
+    J --> K[Dedicated read-only agent role]
+    H --> L[Streamlit analytics app]
+    L --> M[Read-only web role]
+    N[Fixed-seed fictional CSV] --> O[Separate demo PostgreSQL]
+    O --> L
+    P[Question] --> Q[LLM selects approved function]
+    Q --> J
+    P2[Demo question] --> R[Deterministic offline assistant]
+    R --> O
 ```
 
-The LLM does not write SQL or receive database rows or query results. SQL access is implemented through fixed application-owned templates and a dedicated restricted PostgreSQL login. The web chat interface and automatic Power BI refresh are not implemented.
+The public-safe demo cannot use the private database URL as a fallback and requires the dedicated `music_insights_demo` database and `music_insights_web` role. The live agent's LLM receives the question and approved tool schema; database query results stay local.
 
-## Tech stack
+## Stack
 
-Python 3.13 · Pandas · PyArrow/Parquet · PostgreSQL 17 · SQL · Docker Compose · Psycopg · Power BI · OpenAI Responses API · GitHub Actions
+Python 3.13 · Pandas · PyArrow / Parquet · PostgreSQL 17 · Psycopg · SQL · Docker Compose · Power BI · Streamlit · Plotly · OpenAI Responses API · GitHub Actions
 
-## Data pipeline workflow
+## ETL and data quality
 
-1. Read selected columns from the Apple Music CSV in 10,000-row chunks.
-2. Keep `PLAY_END` events, normalize fields and timestamps, derive listening duration from start/end timestamps, and classify skips and natural endings.
-3. Remove blank and duplicate event IDs while processing chunks; write the cleaned dataset to Parquet.
-4. Validate required columns, event IDs, uniqueness, and event type before database loading.
-5. Copy records into a temporary PostgreSQL staging table, compare staging and target counts, then insert new or update changed rows by `event_id`. Identical reruns leave rows unchanged.
-6. Record load counts in `etl_runs`; use SQL checks and analytics views for downstream reporting.
+`python -m src.run_pipeline` performs CSV schema validation, chunked cleaning, temporary Parquet generation, migrations and view setup, staging load, UPSERT, data-quality summary, and cross-view reconciliation. The source CSV is not modified. Source file fingerprints and run statuses are stored for auditing, but private file paths and hashes are omitted from the web status view.
 
-## Data validation and quality
+The analytics grain is one unique `PLAY_END` event. Events with missing timestamps remain in all-time, track, and device totals; monthly and date-filtered results use dated events only. Dates are never inferred. Missing or invalid duration and over-media duration counts are quality warnings; missing timestamp coverage is an expected source limitation. The reproduced eligible population has 64.67% timestamp coverage.
 
-The cleaner preserves rows with missing or unusual duration values for audit. Analytics exclude non-positive or missing listening durations and cap durations to media length where available. Invalid or missing source timestamps are not fabricated. `event_id` is the primary key, and the loader rejects missing IDs, duplicate IDs, or rows that are not `PLAY_END` before loading.
+## PostgreSQL analytics
 
-The detailed [data model](docs/data-model.md), [engineering decisions](docs/engineering-decisions.md), and [verification record](docs/verification.md) describe data grain, validation behavior, loader accounting, and reproducible checks.
+- `analytics.valid_listening_events`: eligible positive-duration events, with duration capped to media length where available.
+- `analytics.monthly_listening`: dated monthly events, unique track names, minutes, skip, and natural-end metrics.
+- `analytics.track_summary`: event counts, capped minutes, completion, skip, and last local timestamp by song/album.
+- `analytics.device_summary`: event counts, capped minutes, skip, and first/last local timestamp by device.
 
-## SQL analytics views
+A repeat load is event-ID based, not timestamp based, because source timestamp coverage is incomplete. It stages and compares source values: identical records are unchanged, changed existing IDs update, and new IDs insert. See [incremental ingestion](docs/incremental-ingestion.md) and [data model](docs/data-model.md).
 
-The `analytics` schema contains:
+## Power BI
 
-- `valid_listening_events` — valid positive-duration events with duration capped to media length where applicable.
-- `monthly_listening` — dated monthly counts, unique tracks, listening minutes, skips, skip rate, and natural-end metrics.
-- `track_summary` — song/album event totals, capped listening minutes, completion, skips, and last-listened timestamp.
-- `device_summary` — device event totals, capped listening minutes, skips, and first/last timestamps.
+The repository contains a three-page native PBIP report and a separate saved web report. The report definitions and measures are in [`powerbi/`](powerbi/README.md). Schema validation is automated, but native Desktop refresh and visual verification require Power BI Desktop on Windows and remain unverified in this environment. The cloud snapshot is manual; automatic refresh is not configured. Details: [Power BI final verification](powerbi/final-verification.md).
 
-See [`sql/analytics_views.sql`](sql/analytics_views.sql) and [`sql/data_quality_checks.sql`](sql/data_quality_checks.sql) for implementation and audit queries.
+## AI analytics agent
 
-## AI agent capabilities and limitations
+The terminal agent uses the OpenAI Responses API to select exactly one approved tool and validated arguments. Application-owned SQL templates use bound parameters and run through a restricted SELECT-only role in read-only transactions. The model cannot submit SQL. Supported tool families cover track rankings, monthly listening, device usage, skip rates, and limited date/device filters. Unsupported or ambiguous requests are clarified or refused.
 
-The terminal agent supports top tracks ranked by listening hours or event count, monthly listening, device usage, and count-weighted skip rates. It can accept bounded date/device filters and asks for clarification or refuses requests outside the supported tool contract.
+The live LLM evaluation results in the historical [Milestone 5 record](docs/milestone-5-agent.md) are finite dated checks, not a general accuracy guarantee. This completion did not incur API charges or repeat live evaluation. In the synthetic web demo, the assistant is deterministic and offline.
 
-The model selects one approved function and typed arguments. Python validates them, then executes fixed parameterized SQL against `agent_analytics.listening_events` under a dedicated SELECT-only login and read-only transaction. SQL text is never model-generated. Query results remain local; a deterministic renderer returns the metrics and coverage explanation.
+## Web app and local synthetic demo
 
-The agent does not support arbitrary SQL, writes, artists, custom track filters, causal explanations, multiple operations in one question, or a web interface. Date-bounded queries exclude undated events; their true dates cannot be inferred. Monthly results do not fill absent months with zeros. See the [Milestone 5 implementation and security boundaries](docs/milestone-5-agent.md). These controls reduce risk but do not establish production readiness or guarantee the model interprets every question correctly.
+The Streamlit app has Overview, Listening Analytics, Track Explorer, Device Analytics, AI Music Assistant, and Data Pipeline & Quality pages. Analytics use the read-only web role. Demo mode uses only fictional records and no API key; its pipeline page describes synthetic data setup rather than presenting it as monitored ETL.
 
-## Testing and evaluation
+1. Install project and web requirements, then copy the environment template:
 
-Install development dependencies and run the regression suite:
+   ```bash
+   python3 -m venv .venv && source .venv/bin/activate
+   python -m pip install -r requirements-web.txt
+   test -f .env || cp .env.example .env
+   ```
+
+2. Set unique local passwords in ignored `.env`, then start the isolated demo database:
+
+   ```bash
+   docker compose --profile demo up -d demo-postgres
+   python -m scripts.init_demo_database
+   ```
+
+3. Run the UI:
+
+   ```bash
+   MUSIC_INSIGHTS_MODE=demo streamlit run app.py
+   ```
+
+   Or start the containerized demo after initialization:
+
+   ```bash
+   docker compose --profile demo up --build -d web-demo
+   ```
+
+The generator is reproducible with `python scripts/generate_demo_data.py --seed 20261202`. Demo schema and web role are separate from the private stack. Private mode requires `WEB_DATABASE_URL` for dashboard pages and only enables paid LLM calls after the user explicitly toggles them on. For a public synthetic-only deployment plan and current free-tier estimate, see [deployment assessment](docs/deployment.md). If `.env` already exists, keep it and add only missing demo keys from `.env.example` rather than overwriting credentials.
+
+## Verification
 
 ```bash
-python -m pip install -r requirements-dev.txt
 python -m unittest discover -s tests -t . -v
 python powerbi/validate_project.py --schemas
 python -m evals.run_agent
 ```
 
-PostgreSQL tests require a disposable PostgreSQL 17 instance and `TEST_DATABASE_URL`; the suite creates and removes a temporary database. To reproduce full-export ETL reconciliation locally, also set `MUSIC_SOURCE_CSV` to your private export path. That optional test reads the file but does not commit it. For the optional live LLM run, configure `OPENAI_API_KEY` and `OPENAI_MODEL`, then use `python -m evals.run_agent --live --repeat 2`; it uses synthetic cases and incurs API usage. Full commands and dates are in [agent verification](docs/milestone-5-agent.md).
+PostgreSQL integration tests use a disposable database from `TEST_DATABASE_URL`. Demo database and app integration tests are opt-in via `TEST_DEMO_ADMIN_DATABASE_URL`, `TEST_DEMO_DATABASE_URL`, and `TEST_DEMO_WEB_PASSWORD`. The full-export check requires your private local CSV. CI does not require private data or call OpenAI. Exact results and boundaries: [testing report](docs/testing-and-verification.md), [benchmark report](docs/performance-benchmarks.md), and [final engineering report](docs/final-engineering-report.md).
 
-## Local setup
+## Privacy, limitations, next steps
 
-1. Create an environment and install runtime dependencies:
+Apple Music history is personal data. Raw exports, Parquet snapshots, `.env`, Power BI caches, and database dumps must remain local/private. The committed demo CSV is fictional and seed-reproducible. Do not publish the private Power BI report or connect a public app to the personal database.
 
-   ```bash
-   python3 -m venv .venv
-   source .venv/bin/activate
-   python -m pip install -r requirements.txt
-   cp .env.example .env
-   ```
-
-2. Start PostgreSQL and prepare the project schema:
-
-   ```bash
-   docker compose up -d postgres
-   docker compose exec -T postgres psql -U music_user -d music_insights < sql/schema.sql
-   ```
-
-3. Put your own Apple Music export at `data/raw/Apple Music Play Activity.csv`, then run:
-
-   ```bash
-   python src/clean_listening_events.py
-   docker compose exec -T postgres psql -U music_user -d music_insights < sql/analytics_views.sql
-   python src/load_postgres.py
-   docker compose exec -T postgres psql -U music_user -d music_insights < sql/data_quality_checks.sql
-   ```
-
-4. For the agent, provision a dedicated read-only login as documented in [Milestone 5 setup](docs/milestone-5-agent.md), configure `AGENT_DATABASE_URL`, `OPENAI_API_KEY`, and `OPENAI_MODEL` in your ignored local environment, and run:
-
-   ```bash
-   python -m src.agent.cli
-   ```
-
-Keep existing `.env` settings and credentials private. The saved Power BI report and native project setup are described in [`powerbi/README.md`](powerbi/README.md).
-
-## Privacy and data limitations
-
-Apple Music exports contain private listening history. Source exports, processed data, credentials, and Power BI data caches are excluded by `.gitignore`; do not add them to issues, screenshots, fixtures, or commits. Public examples use aggregate counts and do not list song titles or raw events.
-
-The imported snapshot contains 56,679 eligible events without timestamps, so only 64.67% of eligible events have date coverage. Date-based totals are therefore partial. The current imported range ends in August 2026; later periods can correctly return no data. Power BI reflects a manually uploaded snapshot, not automatic database refresh. The separate native Desktop report still needs refresh verification in Windows Power BI Desktop.
-
-## Future improvements
-
-- Verify refresh and rendering in Windows Power BI Desktop.
-- Define and test a repeatable refresh process for the online Power BI snapshot.
-- Expand agent evaluations for new phrasings and failure cases while preserving the fixed tool boundary.
-- Consider a web question interface after access control and deployment requirements are defined.
+Portfolio implementation is substantially demonstrated locally, but this is not a production deployment: creating the documented host resources, browser automation at multiple viewport sizes, live OpenAI evaluation, and native Power BI Desktop refresh remain outstanding. See the [security review](docs/security-and-privacy.md), [deployment assessment](docs/deployment.md), and [final report](docs/final-engineering-report.md) for PASS / BLOCKED / NOT VERIFIED status.
