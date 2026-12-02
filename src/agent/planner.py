@@ -36,7 +36,7 @@ class OpenAIPlanner:
         self.model = model
         self.opener = opener or urlopen
 
-    def plan(self, question, today=None):
+    def plan(self, question, today=None, context=None):
         if not isinstance(question, str) or not question.strip() or len(question) > 2000:
             raise AgentError("Enter one question of 1–2000 characters.")
         today = today or date.today()
@@ -92,10 +92,23 @@ For a single supported question:
 - Use null device for all devices; no invented SQL, identifiers, expressions,
   extra filters, outside tools, data fetching, results, or explanations.
 Output only the approved function call. If intent is otherwise unclear, use clarify."""
+        if context:
+            instructions += """
+
+The next input item, if present, contains only the last validated approved tool
+name and typed filters; it contains no database results. Use those filters only
+when the new question clearly refers to the prior metric or says same/that/what
+about. A clear new metric or explicit new filter replaces the old one. Never
+infer a result, date, or preference from prior answers."""
         payload = {"model": self.model, "store": False, "instructions": instructions,
                    "input": [{"role": "user", "content": question}],
                    "tools": FUNCTIONS, "tool_choice": "required",
                    "parallel_tool_calls": False, "max_output_tokens": 1200}
+        if context:
+            payload["input"].append({
+                "role": "user",
+                "content": "Validated prior tool and filters only: " + json.dumps(context, sort_keys=True),
+            })
         request = Request(ENDPOINT, data=json.dumps(payload).encode(), method="POST",
                           headers={"Authorization": "Bearer " + self.api_key,
                                    "Content-Type": "application/json"})

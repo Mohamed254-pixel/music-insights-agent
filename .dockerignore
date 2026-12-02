@@ -1,0 +1,16 @@
+.git
+.venv
+__pycache__
+*.py[cod]
+.env
+.env.*
+!.env.example
+data/raw/
+data/processed/
+data/interim/
+powerbi/**/Cache.abf
+powerbi/**/*.cache
+powerbi/**/*.tmp
+tests/
+evals/
+benchmarks/results/

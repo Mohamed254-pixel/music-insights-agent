@@ -5,12 +5,12 @@ services:
     restart: unless-stopped
 
     environment:
-      POSTGRES_DB: ${POSTGRES_DB:-music_insights}
-      POSTGRES_USER: ${POSTGRES_USER:-music_user}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-music_password}
+      POSTGRES_DB: ${POSTGRES_DB:?Set POSTGRES_DB in .env}
+      POSTGRES_USER: ${POSTGRES_USER:?Set POSTGRES_USER in .env}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
 
     ports:
-      - "5432:5432"
+      - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
 
     volumes:
       - music_insights_postgres_data:/var/lib/postgresql/data
@@ -23,5 +23,40 @@ services:
       timeout: 5s
       retries: 10
 
+  demo-postgres:
+    image: postgres:17-alpine
+    container_name: music-insights-demo-postgres
+    profiles: ["demo"]
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: music_insights_demo
+      POSTGRES_USER: music_demo_admin
+      POSTGRES_PASSWORD: ${DEMO_ADMIN_PASSWORD:?Set DEMO_ADMIN_PASSWORD in .env}
+    ports:
+      - "127.0.0.1:${DEMO_POSTGRES_PORT:-5541}:5432"
+    volumes:
+      - music_insights_demo_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U music_demo_admin -d music_insights_demo"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  web-demo:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    profiles: ["demo"]
+    environment:
+      MUSIC_INSIGHTS_MODE: demo
+      DEMO_DATABASE_URL: postgresql://music_insights_web:${DEMO_WEB_PASSWORD:?Set DEMO_WEB_PASSWORD in .env}@demo-postgres:5432/music_insights_demo
+    ports:
+      - "127.0.0.1:${WEB_PORT:-8501}:8501"
+    depends_on:
+      demo-postgres:
+        condition: service_healthy
+    command: ["streamlit", "run", "app.py", "--server.address=0.0.0.0"]
+
 volumes:
   music_insights_postgres_data:
+  music_insights_demo_data:
