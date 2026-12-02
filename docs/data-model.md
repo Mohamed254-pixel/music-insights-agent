@@ -1,92 +1,54 @@
-# Clean Listening Event Data Model
+# PostgreSQL data model and dictionary
 
-## Dataset Grain
+## Grain and flow
 
-One row represents one unique Apple Music `PLAY_END` event.
+The private `listening_events` table has one row per unique Apple Music `PLAY_END` event, keyed by source `event_id`. The loader first stages a full cleaned export, then upserts by this stable key. The demo database is a separate schema/data directory, and its rows use a `DEMO-` identifier check.
 
-`PLAY_START` and `LYRIC_DISPLAY` events are not included in the main cleaned dataset.
+```mermaid
+erDiagram
+  LISTENING_EVENTS ||--o{ ETL_RUNS : "loaded by runs (audit only)"
+  LISTENING_EVENTS ||--o{ VALID_LISTENING_EVENTS : "filtered into"
+  VALID_LISTENING_EVENTS ||--o{ MONTHLY_LISTENING : "aggregated by month"
+  VALID_LISTENING_EVENTS ||--o{ TRACK_SUMMARY : "aggregated by song and album"
+  VALID_LISTENING_EVENTS ||--o{ DEVICE_SUMMARY : "aggregated by device"
+  ETL_RUNS ||--o{ DASHBOARD_PIPELINE_RUNS : "sanitized status projection"
+```
 
-## Main Output
+The analytics objects are views rather than duplicated fact tables. `etl_runs` has operational run grain; it does not store event-level foreign keys.
 
-The cleaned dataset will be saved as:
+## Tables
 
-`data/processed/listening_events.parquet`
+### `listening_events`
 
-## Main Columns
+| Field group | Important fields | Meaning / rule |
+| --- | --- | --- |
+| Identity | `event_id`, `event_type` | Source event key (primary key); event type is constrained to `PLAY_END`. |
+| Time | `event_timestamp_utc`, `event_start_timestamp_utc`, `event_end_timestamp_utc`, `utc_offset_seconds`, `event_timestamp_local` | Original and derived UTC/local timestamps and local offset. Unknown values remain NULL. |
+| Music/device | `song_name`, `album_name`, `media_type`, `device_type`, `client_platform`, `source_type` | Event descriptive attributes. Missing descriptive values are not fabricated. |
+| Playback | `end_reason`, `media_duration_ms`, `original_play_duration_ms`, `listening_duration_ms`, `completion_percent` | Original and normalized durations and completion; percentages are constrained to 0–100. |
+| Quality/flags | `duration_exceeds_media`, `duration_quality`, `is_natural_end`, `is_skipped`, `is_listening_event` | Derived validation and analytics classification. |
+| Load audit | `loaded_at` | Target load timestamp. |
 
-| Column | Purpose |
-|---|---|
-| event_id | Unique event identifier |
-| event_timestamp_utc | Main event time in UTC |
-| event_start_timestamp_utc | Playback start time |
-| event_end_timestamp_utc | Playback end time |
-| utc_offset_seconds | Offset used to calculate local time |
-| event_timestamp_local | Event time in the listener’s local timezone |
-| song_name | Song title |
-| album_name | Album title |
-| media_type | Type of media |
-| device_type | Device used |
-| client_platform | Operating platform |
-| source_type | How playback started |
-| end_reason | Why playback ended |
-| media_duration_ms | Full song length |
-| original_play_duration_ms | Original Apple duration value |
-| listening_duration_ms | Cleaned listening duration |
-| completion_percent | Percentage of the song played |
-| is_natural_end | Song reached its natural ending |
-| is_skipped | User explicitly skipped forward or backward |
-| is_listening_event | Row counts toward listening analytics |
-| duration_quality | Valid, missing, negative, or unusual duration |
-| duration_exceeds_media | Listening duration is longer than song length |
+Indexes currently cover UTC and local timestamp, song/album, end reason, device, and eligible-event timestamps. Query benchmarks are in [performance benchmarks](performance-benchmarks.md); they did not justify adding further indexes in this run.
 
-## Cleaning Rules
+### `etl_runs`
 
-1. Keep only `PLAY_END` rows.
-2. Require a unique Event ID.
-3. Keep the first record if a duplicate Event ID appears.
-4. Log all removed duplicates.
-5. Use timestamp difference as the main listening duration.
-6. Set duration to null when timestamps are missing and the original duration is negative.
-7. Keep `SCRUB_END` rows for auditing but do not count them as listening events.
-8. Do not automatically delete durations longer than the song length.
-9. Flag unusual durations for review.
-10. Keep the original duration fields for auditing.
+One row per attempted pipeline run. It records safe source counts and fingerprint, row-change counts, status, start/completion times, runtime, quality JSON, and a sanitized error field. Raw file path and hash are not exposed through the dashboard status view. Migrations `001_etl_run_metadata.sql` and `002_event_type_filter_count.sql` add audit columns to existing installations.
 
-## Analytics Rules
+## Analytics views
 
-A row counts as a listening event when:
+| View | Grain | Key outputs | Eligibility |
+| --- | --- | --- | --- |
+| `analytics.valid_listening_events` | One eligible event | Capped analytics duration; event, timestamp, track, album, device, skip/completion flags | Positive-duration listening events; null source timestamps retained. |
+| `analytics.monthly_listening` | One dated calendar month | Event counts, distinct song names, minutes, skip and natural-end measures | Events with local timestamp only. |
+| `analytics.track_summary` | Song + album | Event count, minutes, average completion, skip metrics, last timestamp | All eligible events, including undated ones. |
+| `analytics.device_summary` | Normalized device | Event count, minutes, skip metrics, first/last timestamps | All eligible events; blank device maps to `Unknown Device`. |
+| `analytics.dashboard_pipeline_runs` | One ETL run | Status/counts/runtime/quality summary | Sanitized projection, no path/hash or listening-level values. |
 
-- End reason is not `SCRUB_END`
-- Cleaned listening duration is greater than zero
+## Demo database
 
-A row is marked as skipped when the end reason is:
+`demo_listening_events` is initialized only from `data/sample/demo_events.csv`; IDs must start with `DEMO-`, durations must be positive, and completion must be 0–100. The demo exposes four compatible analytics view names and `analytics.demo_dataset_info`. Demo event records and metadata are not copied from the private database.
 
-- `TRACK_SKIPPED_FORWARDS`
-- `TRACK_SKIPPED_BACKWARDS`
+## Reconciliation
 
-A row is marked as a natural completion when the end reason is:
-
-- `NATURAL_END_OF_TRACK`
-
-Completion percentage is calculated as:
-
-`listening duration / media duration × 100`
-
-The reporting version of completion percentage will be capped at 100%, while the original value is kept for auditing.
-
-## Privacy Rules
-
-The cleaned dataset will remove private fields such as:
-
-- Apple ID
-- IP address
-- City, region, latitude, and longitude
-- Device identifiers
-- Subscription user IDs
-- House ID
-- Network information
-- Other personal account identifiers
-
-## Data Quality
-
-Rows will be preserved when possible and marked with quality flags. Unknown values will remain null instead of being replaced with made-up values.
+The pipeline checks eligible row count and sum of media-capped listening duration against Pandas, and verifies month count for dated events plus track and device count for all eligible events. It does not infer timestamps and does not compare totals from unrelated snapshots.

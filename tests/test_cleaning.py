@@ -10,6 +10,27 @@ from tests.helpers import event, raw_events
 
 
 class CleaningTests(unittest.TestCase):
+    def test_streaming_run_counts_filtered_non_play_end_events(self):
+        with tempfile.TemporaryDirectory() as directory:
+            source = Path(directory) / "events.csv"
+            output = Path(directory) / "events.parquet"
+            raw_events(
+                event("play-end"),
+                event("start", **{"Event Type": "PLAY_START"}),
+                event("lyrics", **{"Event Type": "LYRIC_DISPLAY"}),
+            ).to_csv(source, index=False)
+            result = cleaner.run_cleaning(source, output)
+            self.assertEqual(result["raw_rows"], 3)
+            self.assertEqual(result["play_end_rows"], 1)
+            self.assertEqual(result["non_play_end_rows_filtered"], 2)
+
+    def test_csv_schema_missing_columns_has_actionable_error(self):
+        with tempfile.TemporaryDirectory() as directory:
+            source = Path(directory) / "incomplete.csv"
+            source.write_text("Event ID,Event Type\\n1,PLAY_END\\n", encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "CSV is missing required columns"):
+                cleaner.validate_csv_schema(source)
+
     def test_only_play_end_events_are_kept(self):
         result = cleaner.clean_chunk(
             raw_events(
