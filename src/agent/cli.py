@@ -49,9 +49,20 @@ def render(result):
     return "\n\n".join(lines)
 
 
-def answer(question, planner, tools):
-    name, arguments = planner.plan(question)
-    return render(tools.run(name, arguments))
+def answer_with_plan(question, planner, tools, context=None):
+    if context is None:
+        name, arguments = planner.plan(question)
+    else:
+        name, arguments = planner.plan(question, context=context)
+    result = render(tools.run(name, arguments))
+    next_context = context
+    if name != "clarify":
+        next_context = {"tool": name, "arguments": arguments}
+    return result, next_context
+
+
+def answer(question, planner, tools, context=None):
+    return answer_with_plan(question, planner, tools, context)[0]
 
 
 def main(argv=None):

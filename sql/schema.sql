@@ -75,6 +75,22 @@ CREATE TABLE IF NOT EXISTS etl_runs (
     source_rows INTEGER NOT NULL,
     inserted_rows INTEGER NOT NULL,
     updated_rows INTEGER NOT NULL,
-    completed_at TIMESTAMPTZ NOT NULL
-        DEFAULT CURRENT_TIMESTAMP
+    unchanged_rows BIGINT NOT NULL DEFAULT 0,
+    raw_source_rows BIGINT NOT NULL DEFAULT 0,
+    play_end_rows BIGINT NOT NULL DEFAULT 0,
+    non_play_end_rows_filtered BIGINT NOT NULL DEFAULT 0,
+    duplicate_rows_removed BIGINT NOT NULL DEFAULT 0,
+    missing_event_ids_removed BIGINT NOT NULL DEFAULT 0,
+    missing_timestamp_rows BIGINT NOT NULL DEFAULT 0,
+    invalid_duration_rows BIGINT NOT NULL DEFAULT 0,
+    source_sha256 TEXT,
+    source_size_bytes BIGINT,
+    parquet_size_bytes BIGINT,
+    quality_summary JSONB NOT NULL DEFAULT '{}'::jsonb,
+    status TEXT NOT NULL DEFAULT 'succeeded'
+        CHECK (status IN ('running', 'succeeded', 'failed', 'interrupted')),
+    error_message TEXT,
+    started_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    completed_at TIMESTAMPTZ,
+    duration_ms BIGINT
 );

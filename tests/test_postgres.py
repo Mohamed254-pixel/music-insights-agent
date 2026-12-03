@@ -91,9 +91,9 @@ class PostgresTests(unittest.TestCase):
         )
         self.assertEqual(
             self.query(
-                "SELECT source_rows, inserted_rows, updated_rows FROM etl_runs ORDER BY run_id"
+                "SELECT source_rows, inserted_rows, updated_rows, unchanged_rows, status FROM etl_runs ORDER BY run_id"
             ),
-            [(2, 2, 0), (2, 0, 0), (2, 0, 1)],
+            [(2, 2, 0, 0, "succeeded"), (2, 0, 0, 2, "succeeded"), (2, 0, 1, 1, "succeeded")],
         )
         self.assertEqual(
             self.query(
@@ -110,7 +110,27 @@ class PostgresTests(unittest.TestCase):
         with self.assertRaises(psycopg.errors.CheckViolation):
             loader.load_into_postgres(data)
         self.assertEqual(self.query("SELECT COUNT(*) FROM listening_events"), [(0,)])
-        self.assertEqual(self.query("SELECT COUNT(*) FROM etl_runs"), [(0,)])
+        self.assertEqual(
+            self.query("SELECT COUNT(*), MIN(status) FROM etl_runs"),
+            [(1, "failed")],
+        )
+
+    def test_versioned_migration_is_recorded_once(self):
+        from src.migrations import apply_migrations
+
+        with psycopg.connect(self.database_url) as connection:
+            connection.execute("ALTER TABLE etl_runs DROP COLUMN non_play_end_rows_filtered")
+        first = apply_migrations(self.database_url)
+        second = apply_migrations(self.database_url)
+        self.assertEqual(first, ["001_etl_run_metadata.sql", "002_event_type_filter_count.sql"])
+        self.assertEqual(second, [])
+        self.assertEqual(
+            self.query(
+                "SELECT column_name FROM information_schema.columns "
+                "WHERE table_name='etl_runs' AND column_name IN ('source_sha256','quality_summary','status','non_play_end_rows_filtered') ORDER BY column_name"
+            ),
+            [("non_play_end_rows_filtered",), ("quality_summary",), ("source_sha256",), ("status",)],
+        )
 
     def test_analytics_filter_scrubs_and_cap_durations(self):
         data = cleaner.clean_chunk(
