@@ -45,4 +45,11 @@ jobs:
           TEST_DEMO_ADMIN_DATABASE_URL: postgresql://music_demo_admin:demo_ci_admin_password_123456789@localhost:5432/music_insights_demo
           TEST_DEMO_DATABASE_URL: postgresql://music_insights_web:demo_ci_web_password_123456789@localhost:5432/music_insights_demo
           TEST_DEMO_WEB_PASSWORD: demo_ci_web_password_123456789
+      - name: Install Chromium for browser verification
+        run: python -m playwright install --with-deps chromium
+      - name: Verify synthetic demo in Chromium
+        run: python -m unittest tests.browser_e2e -v
+        env:
+          RUN_BROWSER_E2E: "1"
+          E2E_DEMO_DATABASE_URL: postgresql://music_insights_web:demo_ci_web_password_123456789@localhost:5432/music_insights_demo
       - run: python powerbi/validate_project.py --schemas

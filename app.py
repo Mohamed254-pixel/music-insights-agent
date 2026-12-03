@@ -7,6 +7,7 @@ import pandas as pd
 import plotly.express as px
 import streamlit as st
 from dotenv import load_dotenv
+from streamlit.errors import StreamlitSecretNotFoundError
 
 from src.agent.cli import answer_with_plan
 from src.agent.contracts import AgentError
@@ -18,11 +19,32 @@ from src.web.demo_assistant import SUGGESTIONS, respond as demo_respond
 
 
 load_dotenv(ROOT / ".env", override=False)
+try:
+    # Streamlit Community Cloud keeps these values in its server-side secret store.
+    # Local environment variables take precedence, and values are never rendered.
+    for _name in ("MUSIC_INSIGHTS_MODE", "DEMO_DATABASE_URL", "WEB_DATABASE_URL"):
+        if _name not in os.environ and _name in st.secrets:
+            os.environ[_name] = str(st.secrets[_name])
+except StreamlitSecretNotFoundError:
+    pass
 st.set_page_config(page_title="Music Insights", page_icon="♫", layout="wide")
 st.markdown(
     """<style>
-    .stApp { background: #0b0e13; }
-    [data-testid="stSidebar"] { background: #10151d; }
+    .stApp { background: #0b0e13; color: #e8edf4; }
+    [data-testid="stSidebar"] { background: #10151d; color: #e8edf4; }
+    [data-testid="stMarkdownContainer"], [data-testid="stMarkdownContainer"] p,
+    [data-testid="stMarkdownContainer"] li, label, .stCaption, .stText,
+    [data-testid="stMetricLabel"] { color: #d0d8e2; }
+    [data-testid="stMetricValue"] { color: #f4f7fb; }
+    input, textarea { background: #121923 !important; color: #f4f7fb !important; border-color: #46566b !important; }
+    input::placeholder, textarea::placeholder { color: #a8b5c4 !important; opacity: 1; }
+    [data-testid="stButton"] button { background: #263243; color: #f4f7fb; border-color: #46566b; }
+    [data-testid="stButton"] button:hover { background: #34445a; color: #ffffff; border-color: #71829a; }
+    [data-testid="stChatMessage"] { color: #f4f7fb; }
+    [data-testid="stChatMessage"] p { color: #f4f7fb !important; }
+    header[data-testid="stHeader"] { background: #0b0e13; }
+    header[data-testid="stHeader"] button, header[data-testid="stHeader"] [data-testid="stToolbar"] { color: #e8edf4 !important; }
+    [data-testid="stAlert"] p, [data-testid="stAlert"] span { color: #233044 !important; }
     .block-container { max-width: 1440px; padding-top: 2rem; }
     h1, h2, h3 { letter-spacing: -0.025em; }
     [data-testid="stMetric"] { background: #121923; border: 1px solid #263243; padding: 1rem; border-radius: 12px; }

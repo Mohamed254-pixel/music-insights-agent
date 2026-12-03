@@ -38,7 +38,7 @@ def config():
         details = conninfo_to_dict(url)
         if details.get("dbname") != "music_insights_demo" or details.get("user") != "music_insights_web":
             raise DashboardConfigurationError("Demo mode requires the dedicated demo database and read-only login.")
-        for variable in ("DATABASE_URL", "AGENT_DATABASE_URL", "ADMIN_DATABASE_URL"):
+        for variable in ("DATABASE_URL", "AGENT_DATABASE_URL", "WEB_DATABASE_URL", "ADMIN_DATABASE_URL"):
             private_url = os.getenv(variable)
             if private_url and _same_database(url, private_url):
                 raise DashboardConfigurationError("Demo database target overlaps a private database target.")
@@ -51,6 +51,14 @@ def config():
     if details.get("user") != "music_insights_web":
         raise DashboardConfigurationError("Private mode requires the dedicated music_insights_web login.")
     return mode, url
+
+
+def requires_tls(url):
+    """Require TLS for non-local PostgreSQL targets; permit loopback Docker/dev."""
+    details = conninfo_to_dict(url)
+    host = details.get("host", "").strip().lower()
+    local_hosts = {"", "localhost", "127.0.0.1", "::1", "demo-postgres"}
+    return host not in local_hosts
 
 
 def _same_database(left, right):
@@ -120,6 +128,8 @@ def audit_web_role(connection, mode):
 @contextmanager
 def readonly_connection():
     mode, url = config()
+    if requires_tls(url) and conninfo_to_dict(url).get("sslmode") not in {"require", "verify-ca", "verify-full"}:
+        raise DashboardConfigurationError("Remote analytics database URLs must require TLS (sslmode=require or stronger).")
     try:
         with psycopg.connect(url, connect_timeout=5, row_factory=dict_row) as connection:
             connection.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY")

@@ -7,7 +7,7 @@ import psycopg
 
 from scripts.init_demo_database import initialize
 from src.web import queries
-from src.web.db import DashboardConfigurationError, config
+from src.web.db import DashboardConfigurationError, config, requires_tls
 
 
 ADMIN_URL = os.getenv("TEST_DEMO_ADMIN_DATABASE_URL")
@@ -44,6 +44,9 @@ class DemoDatabaseIntegrationTests(unittest.TestCase):
             with self.assertRaises(psycopg.errors.InsufficientPrivilege):
                 connection.execute("SELECT COUNT(*) FROM public.demo_listening_events")
         with psycopg.connect(WEB_URL) as connection:
+            with self.assertRaises(psycopg.errors.UndefinedTable):
+                connection.execute("SELECT COUNT(*) FROM public.listening_events")
+        with psycopg.connect(WEB_URL) as connection:
             privileges = connection.execute(
                 """SELECT has_table_privilege('public.demo_listening_events','INSERT') AS can_insert,
                           has_table_privilege('public.demo_listening_events','UPDATE') AS can_update,
@@ -64,6 +67,22 @@ class DemoDatabaseIntegrationTests(unittest.TestCase):
         finally:
             os.environ.clear()
             os.environ.update(old)
+
+    def test_demo_rejects_overlap_with_private_web_database(self):
+        old = dict(os.environ)
+        try:
+            os.environ["MUSIC_INSIGHTS_MODE"] = "demo"
+            os.environ["DEMO_DATABASE_URL"] = WEB_URL
+            os.environ["WEB_DATABASE_URL"] = WEB_URL
+            with self.assertRaises(DashboardConfigurationError):
+                config()
+        finally:
+            os.environ.clear()
+            os.environ.update(old)
+
+    def test_remote_database_requires_tls_but_local_demo_does_not(self):
+        self.assertTrue(requires_tls("postgresql://u:p@db.example.com/music_insights_demo"))
+        self.assertFalse(requires_tls("postgresql://u:p@localhost:5541/music_insights_demo"))
 
 
 if __name__ == "__main__":
