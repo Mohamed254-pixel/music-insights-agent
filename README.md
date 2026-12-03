@@ -15,7 +15,21 @@ A personal-data analytics project that turns an Apple Music activity export into
 
 ## Results and visual evidence
 
-The screenshot uses the fixed-seed synthetic demo dataset, never the private listening export.
+The screenshots below are genuine Chromium captures of the fixed-seed synthetic demo. They contain no private listening history.
+
+**Desktop overview (1440 × 900):** metrics, date coverage, and aggregate charts.
+
+![Synthetic demo desktop overview](docs/portfolio/screenshots/web-overview-desktop-1440x900.png)
+
+**Mobile overview (375 × 812):** responsive KPI layout with no horizontal overflow.
+
+![Synthetic demo mobile overview](docs/portfolio/screenshots/web-overview-mobile-375x812.png)
+
+**Desktop assistant:** deterministic synthetic answer with the no-LLM disclosure.
+
+![Offline synthetic assistant](docs/portfolio/screenshots/web-assistant-desktop-1440x1200.png)
+
+An earlier local capture of the overview and assistant is also retained for reference:
 
 ![Synthetic demo overview](docs/portfolio/screenshots/synthetic-demo-overview.png)
 
@@ -155,10 +169,21 @@ python powerbi/validate_project.py --schemas
 python -m evals.run_agent
 ```
 
+The Playwright browser suite is a separate command because it starts its own Streamlit process. Point it only at the isolated synthetic demo login, after initializing that database:
+
+```bash
+RUN_BROWSER_E2E=1 E2E_DEMO_DATABASE_URL="$TEST_DEMO_DATABASE_URL" \
+  python -m unittest tests.browser_e2e -v
+```
+
+It checks all six pages at 375×812, 390×844, 768×1024, and 1440×900, including overflow, charts, navigation, track search, device filters, the offline assistant, and synthetic quality reporting. To regenerate the committed captures, also set `CAPTURE_BROWSER_SCREENSHOTS=1`. GitHub Actions installs Chromium and runs this suite after initializing the synthetic database.
+
 PostgreSQL integration tests use a disposable database from `TEST_DATABASE_URL`. Demo database and app integration tests are opt-in via `TEST_DEMO_ADMIN_DATABASE_URL`, `TEST_DEMO_DATABASE_URL`, and `TEST_DEMO_WEB_PASSWORD`. The full-export check requires your private local CSV. CI does not require private data or call OpenAI. Exact results and boundaries: [testing report](docs/testing-and-verification.md), [benchmark report](docs/performance-benchmarks.md), and [final engineering report](docs/final-engineering-report.md).
+
+Latest local verification for this release candidate: **62 regression tests passed, 1 skipped** (the unavailable private-export case); **3/3 Playwright browser tests passed**; **24/24 recorded-plan agent evaluation cases passed offline**; and Power BI schema validation passed for 3 pages, 32 visuals, and 41 files. The full-export statistics above are from the documented prior local execution and were not rerun in this worktree.
 
 ## Privacy, limitations, next steps
 
 Apple Music history is personal data. Raw exports, Parquet snapshots, `.env`, Power BI caches, and database dumps must remain local/private. The committed demo CSV is fictional and seed-reproducible. Do not publish the private Power BI report or connect a public app to the personal database.
 
-Portfolio implementation is substantially demonstrated locally, but this is not a production deployment: creating the documented host resources, browser automation at multiple viewport sizes, live OpenAI evaluation, and native Power BI Desktop refresh remain outstanding. See the [security review](docs/security-and-privacy.md), [deployment assessment](docs/deployment.md), and [final report](docs/final-engineering-report.md) for PASS / BLOCKED / NOT VERIFIED status.
+Portfolio implementation is demonstrated locally, including responsive browser verification. This is not a production deployment: cloud account/resource setup and deployed checks, live OpenAI evaluation, and native Power BI Desktop refresh remain unverified. Full-export verification is recorded from the prior local run; the private CSV is absent from this worktree, so that run was not repeated here. See the [security review](docs/security-and-privacy.md), [deployment preparation](docs/deployment.md), and [final report](docs/final-engineering-report.md) for current PASS / BLOCKED / NOT VERIFIED status.

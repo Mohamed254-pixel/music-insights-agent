@@ -12,12 +12,12 @@ Optional full-export verification requires the local private export. PostgreSQL 
 
 ## CI configuration
 
-GitHub Actions installs the base and web requirements, starts PostgreSQL 17, creates a separate synthetic demo database, and runs unittest discovery plus Power BI project schema validation. CI does not need private Apple Music files or a live OpenAI key. Demo integration is explicitly pointed at `music_insights_demo` and does not load the private database.
+GitHub Actions installs the base/web/dev requirements, starts PostgreSQL 17, creates a separate synthetic demo database, runs unittest discovery, installs Chromium, runs `tests.browser_e2e`, and validates the Power BI project schemas. CI does not need private Apple Music files or a live OpenAI key. The browser suite runs after the demo fixture initializer and receives only the demo web-role URL.
 
-## Current task verification
+## December 2, 2026 verification
 
-Final local integrated run: **61 tests passed, 0 failed, 0 skipped in 88.641 seconds**. It included the private-export test against a disposable PostgreSQL database, demo data/role/app integration, and all Streamlit AppTest pages. The Docker demo image built and its app health endpoint returned HTTP 200. Separate checks: Power BI schema validation passed for 3 pages/32 visuals/41 files; recorded-plan agent evaluation passed 24/24 without a model request; Python compilation and Compose config validation passed. See [final engineering report](final-engineering-report.md) and [ETL run details](final-etl-verification.md).
+The current worktree run on disposable PostgreSQL completed **63 unit/integration/regression tests: 62 passed, 0 failed, 1 skipped**. The skipped case is full-private-export integration because the raw CSV is not in this worktree. The earlier December 2 full-export run remains documented separately; this turn did not rerun it. The independent Playwright suite completed **3 tests passed, 0 failed, 0 skipped**, covering six pages at all four requested viewports plus interactions. The fixed-seed synthetic web database was used for every browser screenshot.
 
-## Not covered
+Power BI schema validation passed for **3 pages, 32 visuals, and 41 schema files**. Recorded-plan offline agent evaluation passed **24/24** without an LLM request. A clean project-named Docker Compose run built the demo app, initialized 1,200 synthetic events, reported both services healthy, and returned HTTP 200 from `/_stcore/health`; only the temporary test containers and volume were removed afterward.
 
-Playwright/browser tests at 375×812, 390×844, 768×1024, and 1440×900 have not been added. The local in-app browser confirmed the synthetic overview and assistant pages render and captured portfolio screenshots, but this is not equivalent to responsive browser automation or accessibility audit. No external paid API evaluation ran. Desktop Power BI refresh remains a Windows-only manual step.
+No paid live API evaluation or public deployment ran. Windows Power BI Desktop refresh remains a manual step. Browser checks verify layout overflow and the tested interactions; they are not a full accessibility audit. GitHub Actions was updated but cannot run on this unpushed branch until it is approved and pushed. See the [final report](final-engineering-report.md) and [ETL evidence](final-etl-verification.md).
