@@ -2,13 +2,13 @@
 
 ## Release status
 
-**Portfolio release candidate: ready for PR/CI review.** The project is locally verified with a synthetic-only web demo, isolated Neon database, regression/integration coverage, and offline agent evaluation. It is **not production-ready and is not publicly deployed**. Public Streamlit Community Cloud account setup and its post-deployment checks remain manual. This report does not claim native Power BI Desktop refresh or repeat full-export verification during this release pass.
+**Portfolio release: verification complete; PR #3 is open with passing GitHub Actions checks.** The project is verified with a synthetic-only web demo, isolated Neon database, regression/integration coverage, and offline agent evaluation. It is **not production-ready and is not publicly deployed**. Public Streamlit Community Cloud account setup and its post-deployment checks remain manual. This report does not claim native Power BI Desktop refresh or repeat full-export verification during this release pass.
 
 ## Verification matrix
 
 | Area | Status | Verified result | Remaining limitation |
 | --- | --- | --- | --- |
-| Repository / Git | PASS, release branch | Release work is isolated on `feature/v1.0.0-portfolio-release`; changes are limited to documentation and browser-test reliability. | Final push, PR, CI, merge, and GitHub release are pending. |
+| Repository / Git | PASS, PR open | PR [#3](https://github.com/Mohamed254-pixel/music-insights-agent/pull/3) targets `main`; GitHub Actions on the PR head passed. Changes are limited to documentation and browser-test reliability. | Merge and GitHub release publication remain pending. |
 | Full-export ETL | HISTORICAL PASS; not rerun | Latest recorded December 2, 2026 run: 278,231 source rows, 172,899 distinct `PLAY_END` events, 160,417 eligible events; identical rerun recorded 0 inserts, 0 updates, 172,899 unchanged. | Private CSV was unavailable for this final pass; see `final-etl-verification.md`. |
 | PostgreSQL / demo ETL | PASS | 1,200 fixed-seed synthetic records initialized; 1,132 dated; analytics returned 36 months and 4 device groups. | Synthetic measures must not be presented as personal usage. |
 | Data quality | PASS WITH EXPECTED LIMITATION | Full-export record documents 64.67% timestamp coverage; missing dates are preserved and excluded from monthly/date-filtered analyses. | Coverage can change with future source exports. |
@@ -38,11 +38,10 @@ The browser-test fixes use fresh Streamlit sessions for each viewport and wait f
 
 ## Remaining actions
 
-1. Push the release branch, open a PR to `main`, and wait for required GitHub Actions checks.
-2. Review the PR diff and security scan; merge only when all required checks pass.
-3. Publish the v1.0.0 GitHub release after merge and record its URL.
-4. If public hosting is desired later, create the Streamlit app in the authenticated account and add only `MUSIC_INSIGHTS_MODE=demo` plus the TLS-enabled read-only `DEMO_DATABASE_URL` in server-side Secrets. Do not add admin/private URLs or an OpenAI key.
-5. Refresh/render Power BI Desktop on Windows if that verification is needed for a future application or release.
+1. Merge PR #3 after the passing required checks and final review.
+2. Publish the v1.0.0 GitHub release against the merged `main` commit.
+3. If public hosting is desired later, create the Streamlit app in the authenticated account and add only `MUSIC_INSIGHTS_MODE=demo` plus the TLS-enabled read-only `DEMO_DATABASE_URL` in server-side Secrets. Do not add admin/private URLs or an OpenAI key.
+4. Refresh/render Power BI Desktop on Windows if that verification is needed for a future application or release.
 
 ## Resume bullets
 
