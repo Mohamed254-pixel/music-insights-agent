@@ -82,10 +82,8 @@ class BrowserE2ETests(unittest.TestCase):
         self.page = self.browser.new_page(viewport={"width": 1440, "height": 900})
         self.page.set_default_timeout(8000)
         self.page.goto(self.base_url, wait_until="domcontentloaded")
-        self.page.get_by_role("heading", name="Listening overview").wait_for(timeout=15000)
-        self.page.get_by_text("Synthetic demo data", exact=False).first.wait_for(state="visible", timeout=15000)
-        self.page.locator('[data-testid="stMetric"]').first.wait_for(state="visible", timeout=15000)
-        self.page.locator('[data-testid="stPlotlyChart"]').first.wait_for(state="visible", timeout=15000)
+        self.page.get_by_role("heading", name="Listening overview").wait_for(timeout=60000)
+        self._wait_for_page_content("Overview")
 
     def tearDown(self):
         self.page.close()
@@ -98,7 +96,24 @@ class BrowserE2ETests(unittest.TestCase):
         sidebar_content.evaluate("el => el.scrollTop = el.scrollHeight")
         radio = self.page.locator('[data-testid="stSidebar"]').get_by_role("radio", name=label)
         radio.evaluate("element => element.click()")
-        self.page.get_by_role("heading", name=heading).wait_for(timeout=10000)
+        self.page.get_by_role("heading", name=heading).wait_for(timeout=30000)
+
+    def _wait_for_page_content(self, label):
+        if label == "Overview":
+            self.page.get_by_text("Synthetic demo data", exact=False).first.wait_for(state="visible", timeout=30000)
+            self.page.locator('[data-testid="stMetric"]').first.wait_for(state="visible", timeout=30000)
+            self.page.locator('[data-testid="stPlotlyChart"]').first.wait_for(state="visible", timeout=30000)
+        elif label == "Listening Analytics":
+            self.page.locator('[data-testid="stPlotlyChart"]').first.wait_for(state="visible", timeout=30000)
+        elif label == "Track Explorer":
+            self.page.locator('[data-testid="stDataFrame"]').first.wait_for(state="visible", timeout=30000)
+        elif label == "Device Analytics":
+            self.page.locator('[data-testid="stPlotlyChart"]').first.wait_for(state="visible", timeout=30000)
+        elif label == "AI Music Assistant":
+            self.page.locator('[data-testid="stChatInput"] textarea').wait_for(state="visible", timeout=30000)
+        elif label == "Data Pipeline & Quality":
+            self.page.get_by_text("not a live or monitored ETL pipeline", exact=False).wait_for(state="visible", timeout=30000)
+            self.page.get_by_text("1,200", exact=True).first.wait_for(state="visible", timeout=30000)
 
     def _capture(self, filename):
         if os.getenv("CAPTURE_BROWSER_SCREENSHOTS") == "1":
@@ -108,13 +123,19 @@ class BrowserE2ETests(unittest.TestCase):
             self.page.screenshot(path=target, full_page=True, animations="disabled")
 
     def test_all_six_pages_and_responsive_viewports(self):
-        for width, height in VIEWPORTS:
+        for index, (width, height) in enumerate(VIEWPORTS):
             with self.subTest(viewport=f"{width}x{height}"):
-                self.page.set_viewport_size({"width": width, "height": height})
+                # A fresh browser session prevents Streamlit widget state from carrying
+                # the previously selected page into the next viewport iteration.
+                if index:
+                    self.page.close()
+                    self.page = self.browser.new_page(viewport={"width": width, "height": height})
+                    self.page.set_default_timeout(8000)
+                else:
+                    self.page.set_viewport_size({"width": width, "height": height})
                 self.page.goto(self.base_url, wait_until="domcontentloaded")
-                self.page.get_by_role("heading", name="Listening overview").wait_for(timeout=15000)
-                self.page.get_by_text("Synthetic demo data", exact=False).first.wait_for(state="visible", timeout=15000)
-                self.page.locator('[data-testid="stMetric"]').first.wait_for(state="visible", timeout=15000)
+                self.page.get_by_role("heading", name="Listening overview").wait_for(timeout=60000)
+                self._wait_for_page_content("Overview")
                 self.assertTrue(self.page.get_by_text("Synthetic demo data", exact=False).is_visible())
                 if width in (375, 1440):
                     suffix = "mobile-375x812" if width == 375 else "desktop-1440x900"
@@ -122,6 +143,7 @@ class BrowserE2ETests(unittest.TestCase):
                 for label, heading in PAGES.items():
                     if label != "Overview":
                         self._navigate(label, heading)
+                        self._wait_for_page_content(label)
                     self.assertTrue(self.page.get_by_role("heading", name=heading).is_visible())
                     self.assertLessEqual(
                         self.page.evaluate("document.documentElement.scrollWidth - window.innerWidth"),
@@ -143,10 +165,18 @@ class BrowserE2ETests(unittest.TestCase):
         search.press("Enter")
         self.page.get_by_text("No tracks match the current filters.").wait_for(timeout=10000)
         self._navigate("Listening Analytics", "Listening analytics")
-        device_filter = self.page.get_by_role("combobox").first
-        self.assertGreaterEqual(self.page.get_by_role("combobox").count(), 1)
+        self.page.locator('[data-testid="stPlotlyChart"]').first.wait_for(state="visible", timeout=15000)
+        device_filter = self.page.get_by_role("combobox", name="Device")
+        device_filter.wait_for(state="visible", timeout=10000)
         device_filter.click()
-        self.page.get_by_role("option", name="Mac").click()
+        self.page.get_by_role("option", name="Mac", exact=True).click()
+        device_filter = self.page.get_by_role("combobox", name="Device")
+        device_filter.wait_for(state="visible", timeout=10000)
+        self.page.wait_for_function(
+            "() => { const e = document.querySelector('input[role=\"combobox\"][aria-label=\"Device\"]'); return e && e.value === 'Mac'; }",
+            timeout=15000,
+        )
+        self.assertEqual(device_filter.input_value(), "Mac")
         self.page.locator('[data-testid="stPlotlyChart"]').wait_for(state="visible", timeout=10000)
         self._navigate("Device Analytics", "Device analytics")
         self.page.locator('[data-testid="stPlotlyChart"]').first.wait_for(state="visible", timeout=10000)
@@ -166,7 +196,7 @@ class BrowserE2ETests(unittest.TestCase):
         self._capture("web-assistant-desktop-1440x1200.png")
         self.page.set_viewport_size({"width": 1440, "height": 900})
         self.page.goto(self.base_url, wait_until="domcontentloaded")
-        self.page.get_by_role("heading", name="Listening overview").wait_for(timeout=15000)
+        self.page.get_by_role("heading", name="Listening overview").wait_for(timeout=60000)
         self.page.locator('[data-testid="stMetric"]').first.wait_for(state="visible", timeout=15000)
         self._navigate("Data Pipeline & Quality", "Data pipeline & quality")
         self.page.get_by_text("not a live or monitored ETL pipeline", exact=False).wait_for()

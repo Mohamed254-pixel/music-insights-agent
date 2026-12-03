@@ -15,9 +15,9 @@
 ## Remaining risks / limits
 
 - Private mode has no user authentication, CSRF/session hardening review, or deployment access-control layer. Keep it local/trusted. Do not deploy private data publicly.
-- No public hosting is configured, so deployed network perimeter, actual provider TLS handshake, managed secret store configuration, database firewall, backups, and production monitoring are not implemented or verified.
-- The read-only database login and app role were verified on disposable PostgreSQL; production user grants must be reviewed independently.
-- No dependency vulnerability scanner was present or run. Python packages are pinned in existing requirements; OS/container image vulnerability status is not assessed.
+- No public Streamlit hosting is configured. Neon TLS was verified from the local app role, but a deployed network perimeter, managed secret-store setup, database firewall, backups, and production monitoring are not implemented or verified.
+- The read-only database login and app role were verified on disposable PostgreSQL and the dedicated synthetic Neon database; repeat grant checks after privilege changes.
+- `pip-audit` reported no known vulnerabilities in the declared Python requirements during final verification. This is a point-in-time package audit; OS and container image vulnerability status is not assessed.
 - Browser-level prompt-injection and session isolation testing against a live OpenAI model was not performed in this task. Browser tests cover the synthetic offline assistant and UI flow; offline contract tests and historical finite live evaluation are separate evidence.
 
 ## Repository privacy checks
