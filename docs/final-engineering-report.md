@@ -2,13 +2,13 @@
 
 ## Release status
 
-**Portfolio release: verification complete; PR #3 is open with passing GitHub Actions checks.** The project is verified with a synthetic-only web demo, isolated Neon database, regression/integration coverage, and offline agent evaluation. It is **not production-ready and is not publicly deployed**. Public Streamlit Community Cloud account setup and its post-deployment checks remain manual. This report does not claim native Power BI Desktop refresh or repeat full-export verification during this release pass.
+**Portfolio release v1.0.0: published and verified.** PR [#3](https://github.com/Mohamed254-pixel/music-insights-agent/pull/3) was merged to `main` at `6c47d2802c7bf8767621969716436bb940da2cdb`; PR, post-merge, and release-tag GitHub Actions checks passed. The [v1.0.0 GitHub release](https://github.com/Mohamed254-pixel/music-insights-agent/releases/tag/v1.0.0) points to that merge commit. The project is verified with a synthetic-only web demo, isolated Neon database, regression/integration coverage, and offline agent evaluation. It is **not production-ready and is not publicly deployed**. Public Streamlit Community Cloud account setup and its post-deployment checks remain manual. This report does not claim native Power BI Desktop refresh or repeat full-export verification during this release pass.
 
 ## Verification matrix
 
 | Area | Status | Verified result | Remaining limitation |
 | --- | --- | --- | --- |
-| Repository / Git | PASS, PR open | PR [#3](https://github.com/Mohamed254-pixel/music-insights-agent/pull/3) targets `main`; GitHub Actions on the PR head passed. Changes are limited to documentation and browser-test reliability. | Merge and GitHub release publication remain pending. |
+| Repository / Git | PASS, released | PR [#3](https://github.com/Mohamed254-pixel/music-insights-agent/pull/3) merged to `main`; merge commit and `v1.0.0` tag point to `6c47d2802c7bf8767621969716436bb940da2cdb`. PR, post-merge, and tag workflow checks passed. | No code-release blockers. Streamlit hosting and Windows Power BI refresh remain manual/unverified. |
 | Full-export ETL | HISTORICAL PASS; not rerun | Latest recorded December 2, 2026 run: 278,231 source rows, 172,899 distinct `PLAY_END` events, 160,417 eligible events; identical rerun recorded 0 inserts, 0 updates, 172,899 unchanged. | Private CSV was unavailable for this final pass; see `final-etl-verification.md`. |
 | PostgreSQL / demo ETL | PASS | 1,200 fixed-seed synthetic records initialized; 1,132 dated; analytics returned 36 months and 4 device groups. | Synthetic measures must not be presented as personal usage. |
 | Data quality | PASS WITH EXPECTED LIMITATION | Full-export record documents 64.67% timestamp coverage; missing dates are preserved and excluded from monthly/date-filtered analyses. | Coverage can change with future source exports. |
@@ -33,15 +33,13 @@ The browser-test fixes use fresh Streamlit sessions for each viewport and wait f
 
 - Root README includes architecture, verified ETL/SQL metrics, synthetic screenshots, local setup, test commands, and limitations.
 - `deployment.md` distinguishes verified Neon configuration from the uncompleted Community Cloud account steps.
-- `release-notes-v1.0.0.md` is prepared for the GitHub release.
+- [`release-notes-v1.0.0.md`](release-notes-v1.0.0.md) is published with the GitHub release.
 - Power BI and private-data boundaries are documented; no private dataset or credentials are included.
 
 ## Remaining actions
 
-1. Merge PR #3 after the passing required checks and final review.
-2. Publish the v1.0.0 GitHub release against the merged `main` commit.
-3. If public hosting is desired later, create the Streamlit app in the authenticated account and add only `MUSIC_INSIGHTS_MODE=demo` plus the TLS-enabled read-only `DEMO_DATABASE_URL` in server-side Secrets. Do not add admin/private URLs or an OpenAI key.
-4. Refresh/render Power BI Desktop on Windows if that verification is needed for a future application or release.
+1. If public hosting is desired later, create the Streamlit app in the authenticated account and add only `MUSIC_INSIGHTS_MODE=demo` plus the TLS-enabled read-only `DEMO_DATABASE_URL` in server-side Secrets. Do not add admin/private URLs or an OpenAI key.
+2. Refresh/render Power BI Desktop on Windows if that verification is needed for a future application or release.
 
 ## Resume bullets
 
