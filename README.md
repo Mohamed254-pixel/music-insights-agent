@@ -6,12 +6,12 @@ A personal-data analytics project that turns an Apple Music activity export into
 
 ## Project highlights
 
-- Reprocessed a 278,231-row Apple Music export on December 2, 2026; the run loaded 172,899 distinct `PLAY_END` events and reconciled 160,417 analytics-eligible events against PostgreSQL.
+- The latest recorded full-export verification processed 278,231 Apple Music rows, loaded 172,899 distinct `PLAY_END` events, and reconciled 160,417 analytics-eligible events against PostgreSQL. These are results from the documented December 2 run; the private export was not available to rerun during final release checks.
 - Writes cleaned events incrementally to Parquet in chunks, validates the file, stages rows in PostgreSQL, then applies an event-ID UPSERT with inserted, updated, and unchanged accounting.
 - Provides four PostgreSQL analytics views, data-quality summaries, ETL run audit metadata, and a sanitized pipeline status view.
 - Preserves a three-page Power BI report and a fixed-tool terminal AI agent using a dedicated read-only PostgreSQL login.
 - Adds a six-page Streamlit dashboard backed by fixed parameterized queries, plus a separate deterministic synthetic demo database with no private-data fallback.
-- The demo app and demo role were exercised in an isolated Docker Compose PostgreSQL 17 + Streamlit setup. A synthetic-only free-tier hosting plan is documented; no public deployment or Power BI Desktop refresh is claimed.
+- The synthetic demo was verified in Docker Compose and in the existing Neon Free project using TLS and a read-only app role. Neon has 1,200 fictional events; no public Streamlit deployment or Power BI Desktop refresh is claimed.
 
 ## Results and visual evidence
 
@@ -57,7 +57,7 @@ This local run used the private source file only as input, wrote Parquet under `
 | One observed pipeline runtime / peak process RSS | 13.04 seconds / 396 MiB |
 | Generated Parquet / resulting database size | 15.31 MB / 81.43 MB |
 
-The older [October verification report](docs/verification.md) records different duration counts. Current processing was independently rerun here; do not combine historical and current values.
+The older [October verification report](docs/verification.md) records different duration counts. The December 2 record is the latest reproduced full-export run; it was not repeated during this finalization because the private CSV was unavailable. Do not combine results across runs.
 
 ### Verified SQL analytics result
 
@@ -72,6 +72,10 @@ The query below ran against the disposable PostgreSQL database populated from th
 | Dated / undated eligible events | 103,738 / 56,679 |
 
 These results reconcile with the cleaner's eligibility, capped-duration, date-coverage, and skip classifications. The [SQL analytics definitions](sql/analytics_views.sql) and [Power BI verification queries](sql/powerbi_checks.sql) are reviewable in the repository.
+
+### Synthetic demo database verification
+
+The separate fixed-seed dataset contains 1,200 fictional events, 1,132 with dates. Neon analytics returned 36 monthly groups and 4 device groups. The app role queried the approved analytics views over TLS but could not read the base event table or perform writes. This was a database and app verification, not a public deployment.
 
 ## Architecture
 
@@ -108,6 +112,8 @@ Python 3.13 · Pandas · PyArrow / Parquet · PostgreSQL 17 · Psycopg · SQL ·
 `python -m src.run_pipeline` performs CSV schema validation, chunked cleaning, temporary Parquet generation, migrations and view setup, staging load, UPSERT, data-quality summary, and cross-view reconciliation. The source CSV is not modified. Source file fingerprints and run statuses are stored for auditing, but private file paths and hashes are omitted from the web status view.
 
 The analytics grain is one unique `PLAY_END` event. Events with missing timestamps remain in all-time, track, and device totals; monthly and date-filtered results use dated events only. Dates are never inferred. Missing or invalid duration and over-media duration counts are quality warnings; missing timestamp coverage is an expected source limitation. The reproduced eligible population has 64.67% timestamp coverage.
+
+The principal tradeoffs—event grain, duration selection, missing-date handling, incremental state, and demo/private separation—are documented in [engineering decisions](docs/engineering-decisions.md).
 
 ## PostgreSQL analytics
 
@@ -180,10 +186,12 @@ It checks all six pages at 375×812, 390×844, 768×1024, and 1440×900, includi
 
 PostgreSQL integration tests use a disposable database from `TEST_DATABASE_URL`. Demo database and app integration tests are opt-in via `TEST_DEMO_ADMIN_DATABASE_URL`, `TEST_DEMO_DATABASE_URL`, and `TEST_DEMO_WEB_PASSWORD`. The full-export check requires your private local CSV. CI does not require private data or call OpenAI. Exact results and boundaries: [testing report](docs/testing-and-verification.md), [benchmark report](docs/performance-benchmarks.md), and [final engineering report](docs/final-engineering-report.md).
 
-Latest local verification for this release candidate: **62 regression tests passed, 1 skipped** (the unavailable private-export case); **3/3 Playwright browser tests passed**; **24/24 recorded-plan agent evaluation cases passed offline**; and Power BI schema validation passed for 3 pages, 32 visuals, and 41 files. The full-export statistics above are from the documented prior local execution and were not rerun in this worktree.
+Release scope and limitations are summarized in the [v1.0.0 release notes](docs/release-notes-v1.0.0.md).
+
+Final local verification for this release candidate: **63 regression and integration tests run, 62 passed, 0 failed, and 1 skipped** (private-export integration; source CSV unavailable); **3/3 Playwright browser tests passed** across four viewport sizes, all six pages, search, device filter, offline assistant, and data-quality reporting; **24/24 recorded-plan agent evaluation cases passed offline**; and Power BI schema validation passed for 3 pages, 32 visuals, and 41 files. The demo Docker app build and health check passed. These checks did not call the paid LLM API or deploy the public app.
 
 ## Privacy, limitations, next steps
 
 Apple Music history is personal data. Raw exports, Parquet snapshots, `.env`, Power BI caches, and database dumps must remain local/private. The committed demo CSV is fictional and seed-reproducible. Do not publish the private Power BI report or connect a public app to the personal database.
 
-Portfolio implementation is demonstrated locally, including responsive browser verification. This is not a production deployment: cloud account/resource setup and deployed checks, live OpenAI evaluation, and native Power BI Desktop refresh remain unverified. Full-export verification is recorded from the prior local run; the private CSV is absent from this worktree, so that run was not repeated here. See the [security review](docs/security-and-privacy.md), [deployment preparation](docs/deployment.md), and [final report](docs/final-engineering-report.md) for current PASS / BLOCKED / NOT VERIFIED status.
+Portfolio implementation is demonstrated locally and against the isolated synthetic Neon database. This is not a production deployment: no public Streamlit app was created, live OpenAI evaluation was not repeated, and native Power BI Desktop refresh remains unverified. Full-export results are from the prior local run; the private CSV was absent for final verification. Keep private mode local because the application has no user-authentication layer. See the [security review](docs/security-and-privacy.md), [deployment preparation](docs/deployment.md), and [final engineering report](docs/final-engineering-report.md) for verified results and limits.

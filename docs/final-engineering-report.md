@@ -1,65 +1,51 @@
-# Final engineering report — December 2, 2026
+# Music Insights Agent — final engineering report
 
-## Executive status
+## Release status
 
-**Portfolio status: local portfolio release candidate, ready for review; not production-ready.** The six-page Streamlit app, isolated synthetic database, ETL, analytics, fixed-tool agent, and documentation are implemented on `feature/final-engineering-completion`. Responsive Chromium checks and a clean Docker Compose run now pass. No cloud resources, push, PR, merge, or release publication were created. This remains behind the user's approval gate.
+**Portfolio release candidate: ready for PR/CI review.** The project is locally verified with a synthetic-only web demo, isolated Neon database, regression/integration coverage, and offline agent evaluation. It is **not production-ready and is not publicly deployed**. Public Streamlit Community Cloud account setup and its post-deployment checks remain manual. This report does not claim native Power BI Desktop refresh or repeat full-export verification during this release pass.
 
 ## Verification matrix
 
-| Task | Status | Actual result / evidence | Remaining action | Blocks public portfolio release? |
-| --- | --- | --- | --- | --- |
-| Repository baseline | PASS | Clean starting worktree; branch based on `origin/main` `d1e4e5a`; audit plan at [`final-completion-plan.md`](final-completion-plan.md). | None. | No |
-| Full-export ETL | PASS — prior local run; NOT RE-RUN here | Previously reproduced on December 2 against private CSV and disposable PG17: 278,231 raw, 172,899 loaded, 160,417 eligible; SQL/Pandas totals reconcile. This worktree contains no raw export. [`final-etl-verification.md`](final-etl-verification.md) | Re-run when the private export is locally available. | No; evidence is documented, but not freshly reconfirmed |
-| Repeat ingestion | PASS | Identical repeat: 0 inserted, 0 updated, 172,899 unchanged. | Multi-process interruption stress not performed. | No |
-| Schema migration | PASS | Additive, versioned migration runner applied and tested idempotently. | Rollback procedure for future non-additive migrations must be authored when needed. | No |
-| Data quality | PASS WITH WARNINGS | No missing/duplicate IDs, invalid event types, negative derived durations, or >1-day future timestamps; 5,972 missing/invalid and negative source duration values; 2,378 over-media durations; eligible timestamp coverage 64.67%. | Monitor warnings on later exports. | No |
-| SQL analytics reconciliation | PASS | 160,417 track/device events; 103,738 dated monthly events; capped total 12,499,454,196 ms. | None for current export. | No |
-| PostgreSQL benchmark | PASS | Eight fixed analytics/agent queries, 10 repetitions each, EXPLAIN ANALYZE + buffers, JSON results saved. [`performance-benchmarks.md`](performance-benchmarks.md) | Repeat on target deployment hardware before optimization claims. | No |
-| Power BI schema | PASS | `python powerbi/validate_project.py --schemas`: 3 pages, 32 visuals, 41 schema files. | Follow exact Windows Desktop refresh procedure in [`powerbi/final-verification.md`](../powerbi/final-verification.md); Desktop refresh/render and Service refresh were not run. | No; disclose Desktop limitation |
-| Terminal AI contract | PASS | Fixed tool contract, parameterized SQL, read-only role tests, and offline evaluation run. | No paid live provider evaluation in this task. | No |
-| Offline agent evaluation | PASS | `python -m evals.run_agent`: 24/24 recorded-plan cases, no LLM request. Historical live figures remain separately dated in [`milestone-5-agent.md`](milestone-5-agent.md). | Optional live run only after explicit API budget approval. | No |
-| Web app / pages | PASS | Playwright tests all six pages at 375×812, 390×844, 768×1024, and 1440×900; no horizontal overflow. Synthetic-only desktop/mobile screenshots committed. | Browser checks are not a full accessibility audit. | No |
-| Synthetic demo | PASS | Fixed-seed 1,200-row CSV; isolated PostgreSQL database; role can read only approved views, not base table or write privileges. | None for local demo. | No |
-| Private/demo isolation | PASS LOCALLY | Demo rejects overlap with private ETL/agent/web/admin DSNs; the demo web role cannot read its base table or write; synthetic assistant is deterministic and offline. Remote URLs require explicit TLS mode. | Confirm actual Neon grants and TLS only after user-approved setup. | No |
-| Docker Compose | PASS — clean demo project | Built and started demo PostgreSQL + Streamlit from a new Compose project and empty volume; 1,200 synthetic events initialized; services healthy; `/_stcore/health` returned HTTP 200 `ok`. Test resources removed. | None for local synthetic demo. | No |
-| Automated tests | PASS WITH ONE SKIP | `unittest discover`: 63 tests, 62 passed, 0 failed, 1 skipped; skipped private full-export integration because raw CSV is absent. Separate Playwright: 3 passed, 0 failed, 0 skipped. | Re-run private full-export integration when raw file is available. | No |
-| GitHub Actions | PASS ON FEATURE HEAD | Both push run [#10](https://github.com/Mohamed254-pixel/music-insights-agent/actions/runs/47002167253) and PR run [#11](https://github.com/Mohamed254-pixel/music-insights-agent/actions/runs/47002313329) passed on feature head `42d53af`; each executes the regression suite, Chromium browser suite, and Power BI schema validation. | Final documentation-only follow-up commit must also pass before merge. | Yes before merge |
-| Security review | PASS FOR LOCAL CHECKS | Role/parameterization tests pass; no private data in screenshots; staged diff and reachable history secret/private-path scans found no matches (pattern-based). [`security-and-privacy.md`](security-and-privacy.md) | Deployed perimeter, vulnerability scan, and accessibility/security audit remain unverified. | No for repo; yes before hosting |
-| Public hosting/costs | PREPARED / NOT DEPLOYED | Official Streamlit and Neon plan docs checked Dec 2, 2026. Exact Python 3.13, app entrypoint, server-side TOML secrets, TLS, role, and synthetic initialization steps documented. No account or resources accessed. [`deployment.md`](deployment.md) | User must create Neon Free project and Streamlit app, initialize synthetic DB, set server secrets, then manually verify. | Yes for public hosting |
-| Browser/responsive | PASS — local Chromium | 3 Playwright tests: all six pages over 4 sizes, KPI/charts, search, device filter, offline assistant, quality view, overflow check. Genuine captures at desktop and mobile sizes. | Full accessibility audit not performed. | No |
-| Public release/PR | NOT PUBLISHED | Local feature branch only. | User review/approval, then push and open PR. | Yes to merge/release |
+| Area | Status | Verified result | Remaining limitation |
+| --- | --- | --- | --- |
+| Repository / Git | PASS, release branch | Release work is isolated on `feature/v1.0.0-portfolio-release`; changes are limited to documentation and browser-test reliability. | Final push, PR, CI, merge, and GitHub release are pending. |
+| Full-export ETL | HISTORICAL PASS; not rerun | Latest recorded December 2, 2026 run: 278,231 source rows, 172,899 distinct `PLAY_END` events, 160,417 eligible events; identical rerun recorded 0 inserts, 0 updates, 172,899 unchanged. | Private CSV was unavailable for this final pass; see `final-etl-verification.md`. |
+| PostgreSQL / demo ETL | PASS | 1,200 fixed-seed synthetic records initialized; 1,132 dated; analytics returned 36 months and 4 device groups. | Synthetic measures must not be presented as personal usage. |
+| Data quality | PASS WITH EXPECTED LIMITATION | Full-export record documents 64.67% timestamp coverage; missing dates are preserved and excluded from monthly/date-filtered analyses. | Coverage can change with future source exports. |
+| Regression and integration tests | PASS WITH ONE SKIP | `unittest discover`: 63 tests run, 62 passed, 0 failed, 1 skipped. The skipped case requires the unavailable private CSV. Temporary PostgreSQL 17 test container was removed; demo integration used the isolated local synthetic database. | Repeat private-export test when the source CSV is available. |
+| Browser / Streamlit | PASS | 3/3 Playwright tests passed against synthetic Neon. All six pages at 375×812, 390×844, 768×1024, and 1440×900; tested charts, metrics, search, device selection, assistant, quality reporting, and horizontal overflow. | Browser coverage is not a full accessibility audit. |
+| AI agent evaluation | PASS, offline | 24/24 recorded-plan cases passed against a disposable PostgreSQL fixture; no LLM or paid API request. Web assistant uses deterministic demo logic. | Limited fixture evaluation is not a general accuracy guarantee; live LLM evaluation was not repeated. |
+| Neon security | PASS | Admin and web connections used TLS. `music_insights_web` has SELECT on four analytics views plus demo metadata; no base-table SELECT, DML, database CREATE, public-schema CREATE, role membership, or unsafe role attributes. | Verify again if grants or roles change. Admin DSN remains local only. |
+| Local Docker | PASS | Existing demo PostgreSQL was healthy; demo image built and `/_stcore/health` returned HTTP 200. Temporary web container was stopped; demo database remains running. | Docker verification is local, not hosted. |
+| Power BI | PASS for automated schema; Desktop NOT VERIFIED | Validator passed 3 report pages, 32 visuals, and 41 schema files. | Desktop refresh/render needs Windows; scheduled refresh is not configured. |
+| Security / privacy | PASS for repository checks | History/worktree pattern scan found no production-like credentials or private-data/cache paths; `.env` is ignored and permission-restricted. `pip-audit` found no known vulnerabilities in declared Python requirements. Only synthetic demo data is committed; app credentials remain server-side/local. | Point-in-time Python package scan only; OS/container vulnerabilities, full accessibility, production perimeter, and monitoring are not verified. |
+| Public deployment | NOT DEPLOYED | Neon synthetic database is prepared and verified; Streamlit deployment instructions are documented. | User must create the Community Cloud app, configure server-side secrets from the local read-only URL, deploy, and manually verify it. |
 
-## Reproduced ETL details
+## Verified data and system details
 
-- Source rows: 278,231; non-`PLAY_END` filtered: 105,332; `PLAY_END`: 172,899; dropped missing/duplicate event IDs: 0/0.
-- Loaded on final run: 0 inserted, 0 updated, 172,899 unchanged.
-- Eligible listening events: 160,417; capped listening duration: 12,499,454,196 ms / 3,472.07 hours.
-- 56,679 eligible rows lack timestamps; 64.67% coverage. 66,103 loaded rows lack timestamps overall.
-- Invalid/negative source durations retained for audit: 5,972; over-media durations: 2,378.
-- Final observed run: 13.038 s; peak process RSS 415,236,096 bytes; Parquet 15,314,023 bytes; database 81,434,291 bytes.
-- These are one local observed run and are not capacity guarantees. See [verification method and caveats](final-etl-verification.md).
+The latest documented private-export run processed 278,231 source records, filtered 105,332 non-`PLAY_END` records, loaded 172,899 unique `PLAY_END` events, and identified 160,417 analytics-eligible events. Of eligible events, 56,679 lacked timestamps (64.67% timestamp coverage). The run recorded 5,972 missing/invalid duration observations, 2,378 over-media durations, 13.04 seconds runtime, approximately 396 MiB peak process RSS, 15.31 MB Parquet, and 81.43 MB PostgreSQL. These are results from one earlier run, not benchmarks or newly reproduced values in this final pass.
 
-## Power BI, agent, and demo boundaries
+The Neon database contains only 1,200 fixed-seed synthetic events. The read-only role was verified over TLS and cannot access its base event table or write privileges. Monthly/track/device filters, summary queries, and deterministic demo assistant returned against Neon. The demo assistant disclosed that no LLM request was made.
 
-The saved Power BI report remains private and manual-refresh; native Desktop refresh needs Windows. Automated JSON-schema validation passed, but this is not a Desktop refresh/render verification. The agent does not execute model-generated SQL. No paid OpenAI request ran here. The synthetic web assistant is offline deterministic logic, not the OpenAI agent. Private web mode has no authentication and must stay local/trusted until an access-control layer exists. Provider free-tier limits are documented as allowances, not a guarantee of no overage.
+The browser-test fixes use fresh Streamlit sessions for each viewport and wait for page-specific rendered content. Device-filter interaction targets the named `Device` combobox after the chart is ready and verifies the selected input value. Coverage remains across the same six pages, viewports, and interactions.
 
-## Release candidate
+## Documentation and release assets
 
-A local v1.0.0-rc1 note is prepared at [`release-notes-v1.0.0-rc1.md`](release-notes-v1.0.0-rc1.md). It is not a published GitHub release.
+- Root README includes architecture, verified ETL/SQL metrics, synthetic screenshots, local setup, test commands, and limitations.
+- `deployment.md` distinguishes verified Neon configuration from the uncompleted Community Cloud account steps.
+- `release-notes-v1.0.0.md` is prepared for the GitHub release.
+- Power BI and private-data boundaries are documented; no private dataset or credentials are included.
 
-Suggested PR title: **Complete Music Insights ETL verification and synthetic analytics demo**
+## Remaining actions
 
-Suggested PR description:
+1. Push the release branch, open a PR to `main`, and wait for required GitHub Actions checks.
+2. Review the PR diff and security scan; merge only when all required checks pass.
+3. Publish the v1.0.0 GitHub release after merge and record its URL.
+4. If public hosting is desired later, create the Streamlit app in the authenticated account and add only `MUSIC_INSIGHTS_MODE=demo` plus the TLS-enabled read-only `DEMO_DATABASE_URL` in server-side Secrets. Do not add admin/private URLs or an OpenAI key.
+5. Refresh/render Power BI Desktop on Windows if that verification is needed for a future application or release.
 
-> - Add run-audited ETL orchestration, versioned schema migration, source-to-SQL reconciliation, and machine-readable data quality results.
-> - Add eight-query PostgreSQL plan/timing benchmark and document current full-export verification with timestamp limitations.
-> - Add an isolated, fixed-seed synthetic PostgreSQL demo and Streamlit analytics app with deterministic offline assistant.
-> - Verify web-role view boundaries and add demo/app integration checks, responsive Playwright coverage, and synthetic-only desktop/mobile evidence; update deployment, Power BI, agent, security, and portfolio documentation.
-> - Keep private exports, Power BI caches, credentials, paid LLM calls, deployment, and release publication out of the branch.
+## Resume bullets
 
-## ATS-ready resume bullets
-
-- Built a chunked Python/Pandas ETL pipeline that transformed 278K Apple Music activity rows into 172.9K deduplicated PostgreSQL events and reproducible Parquet outputs.
-- Designed transactional PostgreSQL staging and event-ID UPSERTs with run auditing, idempotency accounting, versioned migrations, and Pandas-to-SQL reconciliation.
-- Implemented analytics views and Power BI reporting for listening trends, track/device summaries, skip rates, and 64.67% timestamp coverage disclosure.
-- Developed a secure fixed-tool AI analytics agent and Streamlit demo with parameterized SQL, read-only database roles, synthetic-data isolation, and automated tests.
+- Built a chunked Python/Pandas ETL pipeline processing a 278K-row Apple Music export into 172.9K deduplicated PostgreSQL events, with Parquet outputs, quality checks, and SQL reconciliation.
+- Implemented transactional PostgreSQL staging UPSERTs, versioned migrations, ETL run auditing, and idempotent insert/update/unchanged accounting.
+- Developed a six-page Streamlit analytics demo and constrained AI agent with parameterized SQL, TLS-protected read-only PostgreSQL roles, synthetic-data isolation, and 63 automated tests plus 24 offline agent evaluations.
